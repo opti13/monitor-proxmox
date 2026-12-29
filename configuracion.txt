@@ -1,0 +1,958 @@
+=========================================================================================================
+[🔥 Instalación de Debian 13 (trixie)]:
+* Equipo: PC, mini PC o máquina virtual (amd64), conectado por cable a la red.
+* Imagen: Debian 13 "netinst" amd64 -> https://www.debian.org/distrib/netinst
+* Grabar el USB desde macOS con balenaEtcher (https://etcher.balena.io/).
+
+# En el instalador
++ Idioma: Español - España - teclado Español
++ Hostname: optim5shack
++ Contraseña de root: ponla (si la dejas vacía, root queda bloqueado y tu usuario recibe sudo)
++ Usuario: pi  (o el nombre que quieras)
++ Particionado: guiado, todo el disco (¡borra el disco!)
++ Programas: SOLO [x] SSH server  y  [x] utilidades estándar del sistema (sin escritorio)
+
+# ¡Importante de leer!
+* En máquina virtual la red tiene que estar en modo PUENTE (bridge). Con NAT no ve tu LAN.
+* La interfaz ya no se llama eth0 (será enp3s0, eno1, ens18...). Consúltala con: ip -br link
+* En un PC, activa en la BIOS "encender al volver la corriente" (Restore on AC Power Loss).
+
+# Primer acceso (en la consola del equipo, como root: su -)
+apt update && apt upgrade -y
+apt install -y sudo vim curl avahi-daemon
+
+=========================================================================================================
+[🔥 Configuración de red]:
+# Debian sin escritorio usa /etc/network/interfaces (no trae nmtui)
+ip -br link                      # apunta el nombre de tu interfaz
+sudo cp /etc/network/interfaces /etc/network/interfaces.bak
+sudo nano /etc/network/interfaces
+----------------------------------------------
+source /etc/network/interfaces.d/*
+
+auto lo
+iface lo inet loopback
+
+auto enp3s0
+iface enp3s0 inet static
+    address 192.168.1.122/24
+    gateway 192.168.1.1
+----------------------------------------------
+# DNS (si /etc/resolv.conf es un fichero normal)
+echo "nameserver 192.168.1.1" | sudo tee /etc/resolv.conf
+sudo reboot                      # reconecta 
+
+=========================================================================================================
+[🔥 Configuración del sistema]:
+# .vimrc
+vim ~/.vimrc
+----------------------------------------------
+set number                  " Muestra números de línea
+set cursorline              " Resalta línea actual
+set scrolloff=5             " Mantiene 5 líneas arriba/abajo
+set incsearch               " Búsqueda incremental
+set hlsearch                " Resalta resultados búsqueda
+set ignorecase              " Ignora mayúsculas/minúsculas
+set smartcase               " Caso sensible si hay mayúsculas
+set expandtab               " Usa espacios en lugar de tabs
+set tabstop=4
+set shiftwidth=4
+set wildmenu                " Mejor autocompletado en cmd
+
+syntax on
+set background=dark
+
+" Colores HACKER ROOT - verde fosforescente y gris carbón
+highlight Normal ctermfg=248 ctermbg=236
+highlight Comment ctermfg=34
+highlight LineNr ctermfg=240
+highlight CursorLine ctermbg=238
+highlight Keyword ctermfg=46
+highlight Function ctermfg=118
+highlight Statement ctermfg=40
+highlight Visual ctermbg=240
+highlight String ctermfg=82
+highlight Type ctermfg=46
+highlight Constant ctermfg=118
+highlight Identifier ctermfg=40
+highlight Special ctermfg=46
+
+" Estado y terminal
+highlight StatusLine ctermfg=46 ctermbg=236
+highlight StatusLineNC ctermfg=240 ctermbg=236
+
+set laststatus=2             " Siempre mostrar línea de estado
+set noerrorbells             " Sin sonidos de error
+----------------------------------------------
+
+# .bashrc
+cp ~/.bashrc ~/.bashrc_old
+vim ~/.bashrc
+----------------------------------------------
+# ==========================================================
+# PERSONALIZACION DEBIAN 13
+# ==========================================================
+
+# Titulo dinamico de ventana para PuTTY
+PROMPT_COMMAND='echo -ne "\033]0;${USER}@${HOSTNAME}: ${PWD}\007"'
+
+# Prompt personalizado
+#PS1='\[\e[0;90m\]\u\[\e[1;35m\][\H.local]\[\e[0m\] \[\e[1;37;41m\] \w \[\e[0m\]$: '
+PS1='\[\e[0;90m\]\u\[\e[38;5;46m\][\H.local]\[\e[0m\] \[\e[1;37;41m\] \w \[\e[0m\]$: '
+
+# Colores personalizados para ls
+#export LS_COLORS="di=90:fi=37:ln=1;33:so=1;37:pi=1;33:bd=90:cd=90:or=1;31:mi=1;31:ex=1;35"
+export LS_COLORS="di=1;32:fi=37:ln=1;36:so=1;32:pi=1;32:bd=1;32:cd=1;32:or=1;31:mi=1;31:ex=1;92"
+
+# Alias generales
+alias clean='clear && source /etc/profile.d/motd-ascii.sh'
+alias cp='cp -i'
+alias df='df --exclude-type=tmpfs'
+alias grep='grep --color=auto'
+alias la='ls -lah --color=auto --group-directories-first'
+alias ls='ls --color=auto --group-directories-first'
+alias mv='mv -i'
+alias rm='rm -i'
+
+# alias de monitor
+# importante !! se abre con nano porque hace la lectura de tab y vim no
+alias _monitor-status='sudo nano /var/lib/monitor/status.txt'
+alias _monitor-ips='sudo nano /etc/monitor/ips.txt'
+alias _monitor-actualizar-servicio='sudo systemctl start monitor.service'
+alias _monitor-forzar-script='sudo bash /etc/monitor/monitor.sh'
+alias _monitor-script='sudo nano /etc/monitor/monitor.sh'
+alias _lxc-on="sudo lxc-start -n hacking01"
+alias _lxc-state="sudo lxc-info -n hacking01"
+alias _lxc-access="sudo lxc-attach -n hacking01"  
+
+# Alias de dispositivos
+alias lsblk='lsblk -e7 -o NAME,MAJ:MIN,RM,SIZE,RO,TYPE,MOUNTPOINT,FSTYPE,MODEL,MODE,STATE,VENDOR,UUID'
+alias find='find ./ -name'
+
+# ==========================================================
+# EDITORES
+# ==========================================================
+
+export VISUAL=vim
+export EDITOR=vim
+----------------------------------------------
+source ~/.bashrc
+# (los alias _lxc-* solo funcionan si instalas lxc y creas el contenedor hacking01)
+
+# Saludo inicial ASCII
+sudo nano /etc/profile.d/motd-ascii.sh
+----------------------------------------------
+#!/bin/bash
+
+# ==========================================================
+# MOTD PERSONALIZADO - DEBIAN 13
+# ==========================================================
+# Solo terminal interactiva
+case $- in
+    *i*) ;;
+    *) return 0 ;;
+esac
+
+# ==========================================================
+# ASCII ART
+# ==========================================================
+# información inicio de sesión
+# Mi ASCII hacker
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMWWXKOkxddooooooddxkO0KNWWM:MMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMWN0dl:;;;;;;;;;;;;;;;;;;;;;;;;::clxOXWWMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMWN0dl:;;;;;;;;;;;;;;;;;;;;;;;;;;::clxOXWWMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMWXko::;;;;;;;;;;;;;;;;;;;;;;;;;;;;;:;;::cdOXWMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMWNOl:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::lkKWMMMMMMMMMMMMM"
+echo "MMMMMMMMMMWKd:;:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::lkXWMMMMMMMMMMM"
+echo "MMMMMMMMMW0o:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::lONMMMMMMMMMM"
+echo "MMMMMMMMWKo:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::cxXWMMMMMMMM"
+echo "MMMMMMMMXd:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::dXWMMMMMMM"
+echo "MMMMMMMWOc:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::xNMMMMMMM"
+echo "MMMMMMMNd:;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;::l0WMMMMM"
+echo "MMMMMMWKo;;;;;;;;;;;;;;;;;;:;;:clickonce;::;;;;;;;suprememage+x8;:cdKNMMM"
+echo "MMMMMMWKo;;;;;;;;;;;;;;;;;;;;;;;;xXxhack;:;;;;;php-framework.com;:cxXMMMM"
+echo -e "MMMMMMMXo:;;;;;;;;;;;;;;;;;;;;;;;:loolx2:;;;;;;;;;;;\e[1;32m_cactus_.pi\e[0m;:::xNMMMM"
+echo "MMMMMMMNx:;;;;;;;;;;;;;;;;;;;;;;;:00000d:;;;;;;;;;;;;;;;;:0oNNee;::oKMMMM"
+echo "MMMMMMMW0l:;;;;;;;;;;;;;;;;;;;;;;:00000O:;;;;;;;;;;;;;;;;:00000l;::oKWMMM"
+echo "MMMMMMMMNkc;;;;;;;;;;;;;;;;;;;;;;:00000x:;;;;;;;;;;;;;;;;:0000dl;::dXMMMM"
+echo "MMMMMMMMMNkc;;;;;;;;;;;;;;;;;;;;;:000000:;;;;;;;;;;;;;;;;:00000e;::kNMMMM"
+echo "MMMMMMMMMMNkc::;;;;;;;;;;;;;;;;;;:000000:;;;;;;;;;;;;;;;;:00000v;::OWMMMM"
+echo "MMMMMMMMMMMW0dc:;;;;;cl:;;;;;;;;;:000000:;;;;;;;;;;;;;;;;:00000e;::0WMMMM"
+echo "MMMMMMMMMMMMMN0o:;;;;col;;;;;;;;;:000000:;;;;;;;;;;:cl;;;:00000n;::0WMMMM"
+echo "MMMMMMMMMMMMMMWNOoc:;:lxo:;;:;;;;:000000:;;;;;;;;::lOkc;;:00000c;:lKWMMMM"
+echo "MMMMMMMMMMMMMMMMWN0occ:dOxl:ll;;;:000000:;;;;;;;;::dXKo:;:00000c::dXMMMMM"
+echo "MMMMMMMMMMMMMMMMMMNkodlcxXX00d:;::000000:;;;;;;;::dKWNkc;::::::cdKWMMMMMM"
+echo "MMMMMMMMMMMMMMMMMWNOoc::oXWWNk:;;;;;;;;;;;;;;;;::dKNXN0l;::xxkx0NWMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMNkc::xNMMWKd::::::::::::::::::xKOkKOl:::xWWMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMNx::l0WMMMWN0xddddk0NWMWNxlc::::cc:cl:::KMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMW0l::cONMMMMMMMWWWWWMMMMMWKo:;:c:;:::;cl:KKMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMWOcc::0WMMMMMMMMMMMMMMMMMWkc;;coc;:ll::odoONMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMWKoc::xXWMMMMMMMMMMMMMMMMW0dlokdc:oxod0XNWMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMWddlook0KNWWMMMMMMMMMMMMWNXNWX0KNNNWWMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMWKOdollookKKO0KXWWWWNX0dkXWMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMWNKOdlll:::cdxdkOdodloKWMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMWWKxc:::cc:clccdkKWMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNkc;;;;;:::dKWMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMN0dooodoldKWMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMWWWWWNXWMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+echo "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+
+# ==========================================================
+# INFORMACION DEL SISTEMA
+# ==========================================================
+echo ""
+#echo -e "\e[1;32m========== RASPBERRY PI SYSTEM INFO =====================================\e[0m"
+echo "==== Información del sistema ============================================"
+
+# Modelo del equipo (DMI en PC / mini PC / VM)
+PI_MODEL="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+[ "$PI_MODEL" = " " ] && PI_MODEL="Equipo no identificado"
+
+# Kernel y arquitectura
+KERNEL=$(uname -srm)
+
+# CPU
+CPU_INFO=$(awk -F ': ' '/model name/ {print $2; exit}' /proc/cpuinfo)
+[ -z "$CPU_INFO" ] && CPU_INFO="No disponible"
+
+# Temperatura CPU
+leer_temp() {
+    local h z
+    for h in /sys/class/hwmon/hwmon*; do
+        case "$(cat "$h/name" 2>/dev/null)" in
+            coretemp|k10temp|zenpower|cpu_thermal)
+                [ -r "$h/temp1_input" ] && { awk '{printf "%.1f°C", $1/1000}' "$h/temp1_input"; return; } ;;
+        esac
+    done
+    for z in /sys/class/thermal/thermal_zone*; do
+        [ -r "$z/temp" ] && { awk '{printf "%.1f°C", $1/1000}' "$z/temp"; return; }
+    done
+}
+TEMP_CPU=$(leer_temp)
+[ -z "$TEMP_CPU" ] && TEMP_CPU="No disponible"
+
+# Almacenamiento
+DISK_TOTAL=$(df -hP / | awk 'NR==2 {print $2}')
+DISK_USED=$(df -hP / | awk 'NR==2 {print $3}')
+DISK_LIBRE=$(df -hP / | awk 'NR==2 {print $4}')
+DISK_PERCENT=$(df -hP / | awk 'NR==2 {print $5}')
+
+# Tiempo encendido
+UPTIME_FMT=$(awk '{
+    printf "%d days, %d hours, %d minutes",
+    int($1/86400),
+    int(($1%86400)/3600),
+    int(($1%3600)/60)
+}' /proc/uptime)
+
+# Red
+HOSTNAME_INFO=$(hostname)
+IP_INFO=$(hostname -I 2>/dev/null | awk '{print $1}')
+[ -z "$IP_INFO" ] && IP_INFO="No disponible"
+
+# Usuario
+USER_INFO=$(whoami)
+
+# ==========================================================
+# MOSTRAR INFORMACION
+# ==========================================================
+echo -e "\e[1;32mModelo:          \e[0m$PI_MODEL"
+echo -e "\e[1;32mHostname:        \e[0m$HOSTNAME_INFO"
+echo -e "\e[1;32mUsuario:         \e[0m$USER_INFO"
+echo -e "\e[1;32mDireccion IP:    \e[0m$IP_INFO"
+
+echo -e "\e[1;32mCPU:             \e[0m$CPU_INFO"
+echo -e "\e[1;32mTemperatura:     \e[0m$TEMP_CPU"
+
+echo -e "\e[1;32mDisco total:     \e[0m$DISK_TOTAL"
+echo -e "\e[1;32mDisco usado:     \e[0m$DISK_USED"
+echo -e "\e[1;32mDisco libre:     \e[0m$DISK_LIBRE"
+echo -e "\e[1;32mUso del disco:   \e[0m$DISK_PERCENT"
+
+echo -e "\e[1;32mUptime:          \e[0m$UPTIME_FMT"
+echo -e "\e[1;32mKernel:          \e[0m$KERNEL"
+
+#echo -e "\e[1;32m==========================================================================\e[0m"
+echo ""
+----------------------------------------------
+sudo chmod 644 /etc/profile.d/motd-ascii.sh
+bash -n /etc/profile.d/motd-ascii.sh
+source /etc/profile.d/motd-ascii.sh
+
+# Deshabilito IPv6
+# OJO: Debian 13 ya NO lee /etc/sysctl.conf al arrancar; se usa /etc/sysctl.d/
+printf 'net.ipv6.conf.all.disable_ipv6 = 1\nnet.ipv6.conf.default.disable_ipv6 = 1\nnet.ipv6.conf.lo.disable_ipv6 = 1\n' | sudo tee /etc/sysctl.d/99-disable-ipv6.conf
+sudo sysctl --system
+ip -6 addr show                  # no debe devolver nada
+       
+# Idioma y zona horaria
+sudo apt install -y locales
+sudo dpkg-reconfigure locales    # marcar es_ES.UTF-8 UTF-8 y dejarlo por defecto
+sudo timedatectl set-timezone Europe/Madrid
+cat /etc/default/locale
+export LANG=es_ES.UTF-8
+cat /etc/default/locale
+locale && timedatectl
+
+# Contraseña de root (si hace falta)
+#sudo passwd root
+#sudo passwd -S root
+
+# Repetir .vimrc y .bashrc como root
+sudo -i
+# (mismos pasos de arriba) y salir con: exit
+
+# SSH con root (igual que en la Raspberry)
+printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' | sudo tee /etc/ssh/sshd_config.d/10-root.conf
+sudo sshd -t && sudo systemctl restart ssh
+# Recomendado: usar claves (ssh-copy-id root@optim5shack.local) y cambiar a
+# "PermitRootLogin prohibit-password".
+
+
+=========================================================================================================
+[🔥 Desarrollo del monitor]:
+sudo apt install -y fping msmtp msmtp-mta ca-certificates
+  # si pregunta por AppArmor: yes
+fping -v
+msmtp --version
+
+# Correo (necesita contraseña de aplicación de Google)
+sudo nano /etc/msmtprc
+----------------------------------------------
+defaults
+auth           on
+tls            on
+tls_starttls   on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+logfile        /var/log/msmtp.log
+
+account gmail
+host smtp.gmail.com
+port 587
+from isaacnavajas@gmail.com
+user isaacnavajas@gmail.com
+password -CONTRASEÑA_DE_APLICACION-
+
+account default : gmail
+----------------------------------------------
+sudo chown root:root /etc/msmtprc
+sudo chmod 600 /etc/msmtprc
+sudo touch /var/log/msmtp.log
+sudo chmod 600 /var/log/msmtp.log
+
+# Prueba
+printf 'Subject: Prueba Debian Monitor\n\nCorreo de prueba desde Debian 13.\n' | sudo msmtp -a gmail isaacnavajas@gmail.com
+sudo tail -30 /var/log/msmtp.log
+
+# Carpetas
+sudo mkdir -p /etc/monitor/services /var/lib/monitor
+
+# Lista de IPs: la IP y el nombre separados por un TAB. Editar con nano (vim convierte tabs en espacios)
+# Las IPs comentadas no las evalúa monitor.sh pero sí las reconoce detector.sh
+sudo nano /etc/monitor/ips.txt
+----------------------------------------------
+192.168.1.1	ROUTER
+#192.168.1.90	MOVIL-ANDROID-isaac
+#192.168.1.91	MOVIL-IPHONE-paula
+192.168.1.99	MINI-PC-CHINO
+192.168.1.100	MINI-PC-PROXMOX
+#192.168.1.101	PC-MILITAR
+192.168.1.102	PORTATIL-MACOS-wifi
+192.168.1.103	MINI-PC-MACOS-wifi
+#192.168.1.104	MINI-PC-MACOS-ethernet
+192.168.1.105	PORTATIL-WINDOWS
+192.168.1.106	PLAYSTATION
+192.168.1.107	ALEXA
+192.168.1.108	PC-IA
+#192.168.1.130	MONITOR.LOCAL-DEBIAN
+192.168.1.140	HTB.LOCAL-VM
+192.168.1.150	TV-SALON
+192.168.1.151	TV-HABITACION
+192.168.1.200	QB-TORRENT-contendor
+192.168.1.201	PENETRATION-TESTING-contenedor
+192.168.1.202	PENTESTING-00
+----------------------------------------------
+sudo chmod 644 /etc/monitor/ips.txt
+
+sudo nano /etc/monitor/monitor.sh
+----------------------------------------------
+#!/bin/bash
+
+# =========================================
+# CONFIGURACION
+# =========================================
+CONFIG="/etc/monitor/ips.txt"
+STATUS="/var/lib/monitor/status.txt"
+GMAIL="isaacnavajas@gmail.com"      # igual que "from" en /etc/msmtprc
+DESTINO="isaacnavajas@gmail.com"
+HOSTNAME_MONITOR=$(hostname)
+
+# Evitar ejecuciones simultaneas
+exec 9>/run/lock/debian-monitor.lock
+flock -n 9 || exit 0
+
+if [ ! -f "$CONFIG" ]; then
+    echo "ERROR: No existe $CONFIG"
+    exit 1
+fi
+
+mkdir -p /var/lib/monitor
+touch "$STATUS"
+
+TMP="$(mktemp /var/lib/monitor/status.XXXXXX)"
+trap 'rm -f "$TMP"' EXIT
+
+declare -A NAMES OLD CURRENT
+IPS=()
+
+# =========================================
+# CARGAR DISPOSITIVOS (IP<TAB>NOMBRE)
+# =========================================
+while IFS=$'\t' read -r ip nombre || [ -n "$ip" ]; do
+    [ -z "$ip" ] && continue
+    [[ "$ip" == \#* ]] && continue
+    IPS+=("$ip")
+    NAMES["$ip"]="$nombre"
+done < "$CONFIG"
+
+if [ ${#IPS[@]} -eq 0 ]; then
+    echo "ERROR: No hay IP configuradas"
+    exit 1
+fi
+
+# =========================================
+# CARGAR ESTADOS ANTERIORES
+# =========================================
+
+while read -r ip state || [ -n "$ip" ]; do
+    [ -n "$ip" ] && OLD["$ip"]="$state"
+done < "$STATUS"
+
+# =========================================
+# PING SIMULTANEO
+# =========================================
+ALIVE=$(fping -a -r 0 -t 700 "${IPS[@]}" 2>/dev/null || true)
+
+for ip in "${IPS[@]}"; do
+    if grep -Fxq "$ip" <<< "$ALIVE"; then
+        CURRENT["$ip"]="🟢 UP"
+    else
+        CURRENT["$ip"]="🔴 DOWN"
+    fi
+done
+
+# =========================================
+# PROCESAR CAMBIOS
+# =========================================
+for ip in "${IPS[@]}"; do
+
+    name="${NAMES[$ip]}"
+    new="${CURRENT[$ip]}"
+    old="${OLD[$ip]:-}"
+
+    # Primera vez que se ve esta IP: baseline sin correo
+    if [ -z "$old" ]; then
+        echo "$ip $new" >> "$TMP"
+        echo "$(date '+%F %T') BASELINE $name $ip $new"
+        continue
+    fi
+
+    # Sin cambios
+    if [ "$old" = "$new" ]; then
+        echo "$ip $old" >> "$TMP"
+        continue
+    fi
+
+    # Hay cambio: preparar y enviar correo
+    SUBJECT="=?UTF-8?B?$(printf '%s' "[📬 $HOSTNAME_MONITOR] $name: $new" | base64 -w0)?="
+    MESSAGE="Dispositivo: $name
+IP: $ip
+Estado anterior: $old
+Estado actual: $new
+Fecha: $(date '+%F %T')
+Monitor: $HOSTNAME_MONITOR.local"
+
+    if printf '%s\n' \
+        "From: $GMAIL" \
+        "To: $DESTINO" \
+        "Subject: $SUBJECT" \
+        "Content-Type: text/plain; charset=UTF-8" \
+        "Content-Transfer-Encoding: 8bit" \
+        "" \
+        "$MESSAGE" | msmtp -a gmail -t; then
+
+        echo "$ip $new" >> "$TMP"      # correo enviado: guardo el nuevo estado
+        echo "$(date '+%F %T') CAMBIO $name $ip $old -> $new"
+    else
+        echo "$ip $old" >> "$TMP"      # fallo: conservo el antiguo para reintentar
+        echo "$(date '+%F %T') ERROR enviando correo para $name $ip"
+    fi
+
+done
+
+# =========================================
+# SUSTITUIR EL ESTADO DE GOLPE
+# =========================================
+chmod 644 "$TMP"
+mv -f "$TMP" "$STATUS"
+
+exit 0
+----------------------------------------------
+sudo chmod 750 /etc/monitor/monitor.sh
+
+sudo nano /etc/systemd/system/monitor.service
+----------------------------------------------
+[Unit]
+Description=Monitor de dispositivos por ping
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/etc/monitor/monitor.sh
+
+Nice=10
+IOSchedulingClass=idle
+----------------------------------------------
+sudo nano /etc/systemd/system/monitor.timer
+----------------------------------------------
+[Unit]
+Description=Ejecutar monitor cada 60 segundos
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+Unit=monitor.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+----------------------------------------------
+sudo systemctl daemon-reload
+sudo systemctl enable --now monitor.timer
+systemctl list-timers monitor.timer
+sudo systemctl start monitor.service
+sudo journalctl -u monitor.service -n 50 --no-pager
+cat /var/lib/monitor/status.txt
+
+# Aviso diario de que el equipo está vivo (22:00)
+sudo nano /etc/monitor/heartbeat.sh
+----------------------------------------------
+#!/bin/bash
+# Envía un correo diario avisando de que el equipo Debian está funcionando
+
+DESTINO="isaacnavajas@gmail.com"
+IP_FIJA="192.168.1.130"
+HOST="$(hostname)"
+FECHA="$(date '+%d/%m/%Y %H:%M:%S')"
+UPTIME="$(uptime -p)"
+DISCO="$(df -h / | awk 'NR==2 {print $3" usados de "$2" ("$5")"}')"
+MEMORIA="$(free -h | awk '/Mem:/ {print $3" usados de "$2}')"
+# Temperatura CPU: busca el sensor en hwmon (Intel/AMD) y si no, en thermal_zone
+leer_temp() {
+    local h z
+    for h in /sys/class/hwmon/hwmon*; do
+        case "$(cat "$h/name" 2>/dev/null)" in
+            coretemp|k10temp|zenpower|cpu_thermal)
+                [ -r "$h/temp1_input" ] && { awk '{printf "%.1f°C", $1/1000}' "$h/temp1_input"; return; } ;;
+        esac
+    done
+    for z in /sys/class/thermal/thermal_zone*; do
+        [ -r "$z/temp" ] && { awk '{printf "%.1f°C", $1/1000}' "$z/temp"; return; }
+    done
+}
+TEMP="$(leer_temp)"
+IP_ACTUAL="$(hostname -I | awk '{print $1}')"
+
+# Asunto codificado en base64 para que se vea bien con tildes
+ASUNTO="=?UTF-8?B?$(echo -n "🖤 ${HOST}.local operativo" | base64 -w0)?="
+
+{
+  echo "From: ${DESTINO}"
+  echo "To: ${DESTINO}"
+  echo "Subject: ${ASUNTO}"
+  echo "MIME-Version: 1.0"
+  echo "Content-Type: text/plain; charset=UTF-8"
+  echo
+  echo "El monitor Debian funciona correctamente."
+  echo
+  echo "Equipo: ${HOST}.local"
+  echo "IP esperada: ${IP_FIJA}"
+  echo "IP actual: ${IP_ACTUAL}"
+  echo "Fecha: ${FECHA}"
+  echo "Encendida: ${UPTIME}"
+  echo "Temperatura: ${TEMP:-N/D}"
+  echo "Disco (/): ${DISCO}"
+  echo "Memoria: ${MEMORIA}"
+  # Aviso si la IP actual no coincide con la esperada
+  if [ "${IP_ACTUAL}" != "${IP_FIJA}" ]; then
+    echo
+    echo "⚠️ AVISO: la IP actual no coincide con la esperada (${IP_FIJA})."
+  fi
+} | msmtp -a gmail "${DESTINO}"
+----------------------------------------------
+sudo chmod 750 /etc/monitor/heartbeat.sh
+
+sudo nano /etc/systemd/system/heartbeat.service
+----------------------------------------------
+[Unit]
+Description=Aviso diario de que el equipo funciona
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/etc/monitor/heartbeat.sh
+
+Nice=10
+IOSchedulingClass=idle
+----------------------------------------------
+sudo nano /etc/systemd/system/heartbeat.timer
+----------------------------------------------
+[Unit]
+Description=Enviar aviso diario a las 22:00
+
+[Timer]
+OnCalendar=*-*-* 22:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+----------------------------------------------
+sudo systemctl daemon-reload
+sudo systemctl enable --now heartbeat.timer
+systemctl list-timers heartbeat.timer
+sudo systemctl start heartbeat.service      # prueba manual
+sudo tail -20 /var/log/msmtp.log
+
+=========================================================================================================
+[🔥 Sistema de detección de IPs nuevas (ARP)]:
+# Avisa si aparece en la red una IP no registrada, o una IP conocida con otra MAC.
+# La MAC solo se comprueba si la añades como tercera columna:  IP<TAB>MAC<TAB>NOMBRE
+# En ese caso monitor.sh mostrará "MAC<TAB>NOMBRE" como nombre del dispositivo.
+sudo apt install -y arp-scan tcpdump
+
+sudo nano /etc/monitor/detector.sh
+----------------------------------------------
+#!/usr/bin/env bash
+
+# ============================================================
+# DETECTOR DE DISPOSITIVOS DESCONOCIDOS EN LA RED LOCAL
+# Debian 13 Trixie
+#
+# - Escucha pasiva ARP mediante tcpdump.
+# - Escaneo activo mediante arp-scan.
+# - Detecta dispositivos desconocidos.
+# - Detecta posibles suplantaciones de MAC.
+# - Antirrepetición de notificaciones.
+# - Envío de correo mediante msmtp.
+#
+# ============================================================
+
+export LC_ALL=C
+
+# ---------------- CONFIGURACIÓN ----------------
+# Interfaz: la de la ruta por defecto (enp3s0, eno1, ens18...). Se puede fijar a mano.
+INTERFAZ="$(ip -4 route show default | awk '{for(i=1;i<NF;i++) if($i=="dev"){print $(i+1); exit}}')"
+RED="192.168.1.0/24"
+PREFIJO="192.168.1."
+ARCHIVO_IPS="/etc/monitor/ips.txt"
+INTERVALO_ESCANEO=60
+REPETIR_AVISO_HORAS=6
+ESTADO="/var/lib/detector"
+CORREO="isaacnavajas@gmail.com"
+
+# ------------------------------------------------
+RE_MAC='([0-9a-f]{2}:){5}[0-9a-f]{2}'
+
+# ---------------- ENVÍO DE CORREO ----------------
+enviar_correo() {
+    local asunto="$1"
+    local texto="$2"
+    local tmp
+
+    tmp=$(mktemp) || return 1
+    {
+        printf 'From: %s\n' "$CORREO"
+        printf 'To: %s\n' "$CORREO"
+        printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "$asunto" | base64 -w0)"
+        printf 'Content-Type: text/plain; charset=UTF-8\n'
+        printf '\n'
+        printf '%s\n' "$texto"
+    } > "$tmp"
+
+    if msmtp -t < "$tmp"; then
+        rm -f "$tmp"
+        return 0
+    else
+        echo "[!] Error enviando correo mediante msmtp" >&2
+        rm -f "$tmp"
+        return 1
+    fi
+}
+
+# ---------------- BUSCAR IP CONOCIDA ----------------
+# Devuelve:
+# vacío = IP desconocida
+# -     = IP conocida sin MAC
+# MAC   = MAC esperada
+
+#buscar_conocida() {
+#    awk -v ip="$1" '
+#        $1 == ip {
+#            if ($2 ~ /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/)
+#                print tolower($2)
+#            else
+#                print "-"
+#
+#            exit
+#        }
+#
+#    ' "$ARCHIVO_IPS"
+#}
+
+buscar_conocida() {
+    awk -v ip="$1" '
+        {
+            campo = $1
+            sub(/^#/, "", campo)
+        }
+
+        campo == ip {
+            if ($2 ~ /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/)
+                print tolower($2)
+            else
+                print "-"
+
+            exit
+        }
+
+    ' "$ARCHIVO_IPS"
+}
+
+# ---------------- EVALUAR DISPOSITIVO ----------------
+evaluar() {
+    local ip="$1"
+    local mac="${2,,}"
+    local origen="$3"
+
+    local esperada
+    local tipo
+    local clave
+    local ahora
+    local ultimo
+    local texto
+
+    # Filtrar subred
+    [[ "$ip" == ${PREFIJO}* ]] || return
+    [[ "$ip" == "${PREFIJO}255" || "$ip" == "0.0.0.0" ]] && return
+
+    # Validar MAC
+    [[ "$mac" =~ ^${RE_MAC}$ ]] || return
+
+    # Consultar dispositivo conocido
+    esperada=$(buscar_conocida "$ip")
+
+    if [[ -z "$esperada" ]]; then
+        tipo="🚨 IP DESCONOCIDA"
+    elif [[ "$esperada" != "-" && "$esperada" != "$mac" ]]; then
+        tipo="🚨 IP CONOCIDA CON MAC DISTINTA (esperada $esperada) - POSIBLE SUPLANTACION"
+    else
+        return
+    fi
+
+    # Antirrepetición
+    clave="$ESTADO/${ip}_${mac//:/}"
+    ahora=$(date +%s)
+
+    if [[ -f "$clave" ]]; then
+        ultimo=$(stat -c %Y "$clave")
+        (( ahora - ultimo < REPETIR_AVISO_HORAS * 3600 )) && return
+    fi
+
+    touch "$clave"
+
+    # Construir notificación
+    texto=$(printf '%s\nIP: %s\nMAC: %s\nDetectado por: %s\nHora: %s\n' \
+        "$tipo" \
+        "$ip" \
+        "$mac" \
+        "$origen" \
+        "$(date '+%Y-%m-%d %H:%M:%S')")
+
+    echo "$texto"
+
+    # Enviar correo
+    enviar_correo "Red: ${tipo%% (*} $ip" "$texto"
+
+}
+
+# ---------------- ESCANEO ACTIVO ----------------
+escaneo_activo() {
+    local ip
+    local mac
+    local resto
+
+    while true; do
+        while read -r ip mac resto; do
+            [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            evaluar "$ip" "$mac" "escaneo activo arp-scan"
+        done < <(
+            arp-scan \
+                --interface="$INTERFAZ" \
+                "$RED" \
+                --retry=3 \
+                --timeout=500 \
+                2>/dev/null
+        )
+        sleep "$INTERVALO_ESCANEO"
+
+    done
+}
+
+# ---------------- ESCUCHA PASIVA ARP ----------------
+escucha_pasiva() {
+    local linea
+    local mac_eth
+    local ip_origen
+    local ip_pregunta
+
+    tcpdump -l -nn -e -i "$INTERFAZ" arp 2>/dev/null |
+    while read -r linea; do
+        linea="${linea,,}"
+
+        # MAC de origen Ethernet
+        [[ "$linea" =~ (${RE_MAC})\ \> ]] &&
+            mac_eth="${BASH_REMATCH[1]}" ||
+            continue
+
+        # Peticiones ARP
+        if [[ "$linea" =~ request\ who-has\ ([0-9.]+)(\ \([^\)]*\))?\ tell\ ([0-9.]+) ]]; then
+
+            ip_pregunta="${BASH_REMATCH[1]}"
+            ip_origen="${BASH_REMATCH[3]}"
+
+            # ARP Probe
+            [[ "$ip_origen" == "0.0.0.0" ]] &&
+                ip_origen="$ip_pregunta"
+            evaluar "$ip_origen" "$mac_eth" "escucha pasiva ARP"
+
+        # Respuestas ARP
+        elif [[ "$linea" =~ reply\ ([0-9.]+)\ is-at\ (${RE_MAC}) ]]; then
+            evaluar "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "escucha pasiva ARP"
+        fi
+
+    done
+}
+
+# ---------------- MODO DE PRUEBA ----------------
+if [[ "$1" == "--test" ]]; then
+    if enviar_correo \
+        "Prueba detector de red" \
+        "Si lees esto, el envío de correo mediante msmtp funciona."; then
+        echo "[+] Correo de prueba enviado."
+        exit 0
+    else
+        echo "[!] Error en el envío del correo." >&2
+        exit 1
+    fi
+
+fi
+
+# ---------------- COMPROBACIONES ----------------
+if [[ $EUID -ne 0 ]]; then
+    echo "[!] Ejecuta como root." >&2
+    exit 1
+fi
+
+if [[ ! -f "$ARCHIVO_IPS" ]]; then
+    echo "[!] No existe $ARCHIVO_IPS" >&2
+    exit 1
+fi
+
+if [[ -z "$INTERFAZ" ]] || ! ip link show "$INTERFAZ" >/dev/null 2>&1; then
+    echo "[!] No existe la interfaz $INTERFAZ" >&2
+    exit 1
+fi
+
+# Crear directorio de estado
+mkdir -p "$ESTADO"
+
+# ---------------- EJECUCIÓN PRINCIPAL ----------------
+echo "[+] Detector de red iniciado."
+echo "[+] Red: $RED"
+echo "[+] Interfaz: $INTERFAZ"
+echo "[+] Archivo IPs: $ARCHIVO_IPS"
+echo "[+] Estado: $ESTADO"
+
+escaneo_activo &
+
+PID_ESCANEO=$!
+
+trap 'kill "$PID_ESCANEO" 2>/dev/null; exit 0' EXIT INT TERM
+
+escucha_pasiva
+----------------------------------------------
+sudo chown root:root /etc/monitor/detector.sh
+sudo chmod 750 /etc/monitor/detector.sh
+sudo mkdir -p /var/lib/detector
+sudo chmod 700 /var/lib/detector
+
+sudo /etc/monitor/detector.sh --test        # prueba de correo
+sudo /etc/monitor/detector.sh               # prueba manual (Ctrl+C para salir)
+
+sudo nano /etc/systemd/system/detector.service
+----------------------------------------------
+[Unit]
+Description=Detector de dispositivos desconocidos en la red local
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/etc/monitor/detector.sh
+Restart=always
+RestartSec=10
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target
+----------------------------------------------
+sudo systemctl daemon-reloadcd 
+sudo systemctl enable --now detector.service
+sudo systemctl status detector.service
+sudo journalctl -u detector.service -f
+# No necesita timer: es un bucle infinito. Para bajar carga, sube INTERVALO_ESCANEO.
+
+# Enlaces para tenerlo todo junto
+sudo ln -s /var/lib/monitor/status.txt /etc/monitor/status.txt
+for u in monitor.service monitor.timer heartbeat.service heartbeat.timer detector.service; do
+  sudo ln -s /etc/systemd/system/$u /etc/monitor/services/$u
+done
+
+=========================================================================================================
+[🔥 Manual rápido]:
+# Manual:
+#----------------------------------------------
+# - /etc/msmtprc: configuración de correo generica para todo el proyecto.
+# - ips.txt: archivo donde almaceno todas las ips registradas.
+# - status.txt: archivo que almacena el nombre y  los estados de cada ip (up y down). 
+# - monitor.sh: script que evalua el archivo ips.txt y registra los cambios de estado contra status.txt por correo.
+# - heartbeat.sh: script que comprueba si esta encendido el equipo todos los días a las 22:00.
+# - detector.sh: script que evalua contra arp si se a conectado a la red una ip no registrada en ips.txt.
+
+# Comandos arp:
+#----------------------------------------------
+# En caso de tener que quitar una ip de arp porque a sido falsa o controlada::
+#ip neigh show                                   # consulto la tabla arp
+#sudo ip neigh flush dev enp3s0                    # borro todo el listado de arp actual
+#ip neigh show                                   # consulto la tabla arp
+#sudo arp-scan --interface=enp3s0 192.168.1.0/24   # (opcional) volver a forzar la tabla arp de los conectados
+
+# Si tu red no es 192.168.1.0/24 cambia: RED y PREFIJO (detector.sh), IP_FIJA (heartbeat.sh),
+# ips.txt y /etc/network/interfaces.
