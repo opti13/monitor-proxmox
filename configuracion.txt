@@ -1,23 +1,20 @@
 =========================================================================================================
 [🔥 Instalación de Debian 13 (trixie)]:
-* Equipo: PC, mini PC o máquina virtual (amd64), conectado por cable a la red.
+* Equipo: mini PC NiPoGi AK1PLUS (con proxmox)
 * Imagen: Debian 13 "netinst" amd64 -> https://www.debian.org/distrib/netinst
-* Grabar el USB desde macOS con balenaEtcher (https://etcher.balena.io/).
-
-# En el instalador
-+ Idioma: Español - España - teclado Español
-+ Hostname: optim5shack
-+ Contraseña de root: ponla (si la dejas vacía, root queda bloqueado y tu usuario recibe sudo)
-+ Usuario: pi  (o el nombre que quieras)
-+ Particionado: guiado, todo el disco (¡borra el disco!)
-+ Programas: SOLO [x] SSH server  y  [x] utilidades estándar del sistema (sin escritorio)
++ Hostname: monitor.local
++ Disco: 8 GB
++ CPU: 1 núcleo
++ Memoria: 512 MB  (swap 512 MB)
 
 # ¡Importante de leer!
-* En máquina virtual la red tiene que estar en modo PUENTE (bridge). Con NAT no ve tu LAN.
+* La red va en el puente vmbr0, así el contenedor ve toda tu LAN.
+* La IP se configura en Proxmox, NO en /etc/network/interfaces.
+* Un contenedor en Proxmox edita la red desde ajustes y no desde interfaces (⚠️ como propongo más abajo...)
 * La interfaz ya no se llama eth0 (será enp3s0, eno1, ens18...). Consúltala con: ip -br link
 * En un PC, activa en la BIOS "encender al volver la corriente" (Restore on AC Power Loss).
 
-# Primer acceso (en la consola del equipo, como root: su -)
+# Primer acceso 
 apt update && apt upgrade -y
 apt install -y sudo vim curl avahi-daemon
 
@@ -136,6 +133,7 @@ alias find='find ./ -name'
 export VISUAL=vim
 export EDITOR=vim
 ----------------------------------------------
+
 source ~/.bashrc
 # (los alias _lxc-* solo funcionan si instalas lxc y creas el contenedor hacking01)
 
@@ -276,6 +274,7 @@ echo -e "\e[1;32mKernel:          \e[0m$KERNEL"
 #echo -e "\e[1;32m==========================================================================\e[0m"
 echo ""
 ----------------------------------------------
+
 sudo chmod 644 /etc/profile.d/motd-ascii.sh
 bash -n /etc/profile.d/motd-ascii.sh
 source /etc/profile.d/motd-ascii.sh
@@ -336,6 +335,7 @@ password -CONTRASEÑA_DE_APLICACION-
 
 account default : gmail
 ----------------------------------------------
+
 sudo chown root:root /etc/msmtprc
 sudo chmod 600 /etc/msmtprc
 sudo touch /var/log/msmtp.log
@@ -373,6 +373,7 @@ sudo nano /etc/monitor/ips.txt
 192.168.1.201	PENETRATION-TESTING-contenedor
 192.168.1.202	PENTESTING-00
 ----------------------------------------------
+
 sudo chmod 644 /etc/monitor/ips.txt
 
 sudo nano /etc/monitor/monitor.sh
@@ -499,6 +500,7 @@ mv -f "$TMP" "$STATUS"
 
 exit 0
 ----------------------------------------------
+
 sudo chmod 750 /etc/monitor/monitor.sh
 
 sudo nano /etc/systemd/system/monitor.service
@@ -530,6 +532,7 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 ----------------------------------------------
+
 sudo systemctl daemon-reload
 sudo systemctl enable --now monitor.timer
 systemctl list-timers monitor.timer
@@ -593,6 +596,7 @@ ASUNTO="=?UTF-8?B?$(echo -n "🖤 ${HOST}.local operativo" | base64 -w0)?="
   fi
 } | msmtp -a gmail "${DESTINO}"
 ----------------------------------------------
+
 sudo chmod 750 /etc/monitor/heartbeat.sh
 
 sudo nano /etc/systemd/system/heartbeat.service
@@ -610,6 +614,7 @@ ExecStart=/etc/monitor/heartbeat.sh
 Nice=10
 IOSchedulingClass=idle
 ----------------------------------------------
+
 sudo nano /etc/systemd/system/heartbeat.timer
 ----------------------------------------------
 [Unit]
@@ -622,6 +627,7 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 ----------------------------------------------
+
 sudo systemctl daemon-reload
 sudo systemctl enable --now heartbeat.timer
 systemctl list-timers heartbeat.timer
@@ -896,6 +902,7 @@ trap 'kill "$PID_ESCANEO" 2>/dev/null; exit 0' EXIT INT TERM
 
 escucha_pasiva
 ----------------------------------------------
+
 sudo chown root:root /etc/monitor/detector.sh
 sudo chmod 750 /etc/monitor/detector.sh
 sudo mkdir -p /var/lib/detector
@@ -923,6 +930,7 @@ IOSchedulingClass=idle
 [Install]
 WantedBy=multi-user.target
 ----------------------------------------------
+
 sudo systemctl daemon-reloadcd 
 sudo systemctl enable --now detector.service
 sudo systemctl status detector.service
@@ -949,9 +957,9 @@ done
 # Comandos arp:
 #----------------------------------------------
 # En caso de tener que quitar una ip de arp porque a sido falsa o controlada::
-#ip neigh show                                   # consulto la tabla arp
+#ip neigh show                                     # consulto la tabla arp
 #sudo ip neigh flush dev enp3s0                    # borro todo el listado de arp actual
-#ip neigh show                                   # consulto la tabla arp
+#ip neigh show                                     # consulto la tabla arp
 #sudo arp-scan --interface=enp3s0 192.168.1.0/24   # (opcional) volver a forzar la tabla arp de los conectados
 
 # Si tu red no es 192.168.1.0/24 cambia: RED y PREFIJO (detector.sh), IP_FIJA (heartbeat.sh),
