@@ -1,7 +1,12 @@
 =========================================================================================================
-[🔥 Instalación de Debian 13 (trixie)]:
+[🔥 Instalación de monitor]:
+# Sistemas conceptual en monitor
+* sistema de monitorización de dispositivos a través de pings
+* sistema de control del contenedor a través de un mensage diario 10:00
+* sistema de control de intrusión wifi a través del control por nuevos dispositivos
+
 * Equipo: mini PC NiPoGi AK1PLUS (con proxmox)
-* Imagen: Debian 13 "netinst" amd64 -> https://www.debian.org/distrib/netinst
+* Imagen: Debian 13 (trixie) "netinst" amd64 -> https://www.debian.org/distrib/netinst
 + Hostname: monitor.local
 + Disco: 8 GB
 + CPU: 1 núcleo
