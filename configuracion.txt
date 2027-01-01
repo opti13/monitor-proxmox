@@ -310,7 +310,7 @@ sudo -i
 # SSH con root (igual que en la Raspberry)
 printf 'PermitRootLogin yes\nPasswordAuthentication yes\n' | sudo tee /etc/ssh/sshd_config.d/10-root.conf
 sudo sshd -t && sudo systemctl restart ssh
-# Recomendado: usar claves (ssh-copy-id root@optim5shack.local) y cambiar a
+# Recomendado: usar claves (ssh-copy-id root@poti13.local) y cambiar a
 # "PermitRootLogin prohibit-password".
 
 
